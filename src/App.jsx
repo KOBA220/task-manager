@@ -9,6 +9,8 @@ import DayTasksModal from './components/DayTasksModal';
 import ScheduleModal from './components/ScheduleModal';
 import MeetingModal from './components/MeetingModal';
 import MeetingWorkspace from './components/MeetingWorkspace';
+import AreaWorkspace from './components/AreaWorkspace';
+import { getTaskPrefectureCodes, normalizePrefectureCodes } from './utils/prefectures';
 import { createProjectColorMap, formatDateTime, getTaskEnd, getTaskStatus, STATUS_META, PRIORITY_ORDER, projectColor } from './utils/helpers';
 
 export default function App() {
@@ -20,6 +22,7 @@ export default function App() {
   const [showModal, setShowModal] = useState(false);
   const [editTask, setEditTask] = useState(null);
   const [parentTask, setParentTask] = useState(null);
+  const [newTaskPrefectureCodes, setNewTaskPrefectureCodes] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
   const [showBulkMemo, setShowBulkMemo] = useState(false);
   const [sortBy, setSortBy] = useState('created');
@@ -80,6 +83,12 @@ export default function App() {
   };
 
   const handleEdit = (task) => { setParentTask(null); setEditTask(task); setShowModal(true); };
+  const handleNewTask = (prefectureCodes = []) => {
+    setEditTask(null);
+    setParentTask(null);
+    setNewTaskPrefectureCodes(normalizePrefectureCodes(prefectureCodes));
+    setShowModal(true);
+  };
   const handleAddChild = (task) => {
     setEditTask(null);
     setParentTask(task);
@@ -128,6 +137,51 @@ export default function App() {
     });
   };
 
+  const taskModal = showModal && (
+    <TaskModal
+      draftScope={newTaskPrefectureCodes.length ? `area-${newTaskPrefectureCodes.join('-')}` : undefined}
+      task={editTask || {
+        title: '', project: parentTask?.project || '', priority: 'none',
+        startAt: '', endAt: '', dueDate: '', allDay: false,
+        memo: '', notes: [], checkedNoteIds: [], parentId: parentTask?.id || null,
+        prefectureCodes: parentTask ? getTaskPrefectureCodes(parentTask) : newTaskPrefectureCodes,
+      }}
+      projects={projects}
+      onSave={handleSave}
+      onClose={() => { setShowModal(false); setEditTask(null); setParentTask(null); }}
+    />
+  );
+
+  if (workspace === 'areas') {
+    return (
+      <>
+        <AreaWorkspace
+          tasks={tasks}
+          projects={projects}
+          projectColors={projectColors}
+          onBackToTasks={() => setWorkspace('tasks')}
+          onShowMeetings={() => setWorkspace('meetings')}
+          onAdd={handleNewTask}
+          renderTasks={(areaTasks) => (
+            <TaskTree
+              tasks={areaTasks}
+              allTasks={tasks}
+              projectColors={projectColors}
+              onAddChild={handleAddChild}
+              onEdit={handleEdit}
+              onToggleComplete={toggleComplete}
+              onDelete={deleteTask}
+              selectedIds={[]}
+              selectable={false}
+              showParentPath
+            />
+          )}
+        />
+        {taskModal}
+      </>
+    );
+  }
+
   if (workspace === 'meetings') {
     return (
       <>
@@ -136,6 +190,7 @@ export default function App() {
           projects={projects}
           projectColors={projectColors}
           onBackToTasks={() => setWorkspace('tasks')}
+          onShowAreas={() => setWorkspace('areas')}
           onShowSchedule={() => setShowSchedule(true)}
           onAdd={() => { setEditMeeting(null); setShowMeetingModal(true); }}
           onEdit={handleMeetingEdit}
@@ -175,6 +230,7 @@ export default function App() {
             <nav style={{ marginLeft: 8, display: 'flex', padding: 3, border: '1px solid var(--border)', borderRadius: 8, background: 'var(--surface2)' }}>
               <button style={{ padding: '7px 14px', border: 'none', borderRadius: 6, background: 'var(--surface)', color: 'var(--accent)', boxShadow: 'var(--shadow-sm)', fontSize: 12, fontWeight: 700 }}><i className="ti ti-list-check" /> タスク</button>
               <button onClick={() => setWorkspace('meetings')} style={{ padding: '7px 14px', border: 'none', borderRadius: 6, background: 'transparent', color: 'var(--text3)', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}><i className="ti ti-users" /> 会議</button>
+              <button onClick={() => setWorkspace('areas')} style={{ padding: '7px 14px', border: 'none', borderRadius: 6, background: 'transparent', color: 'var(--text3)', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}><i className="ti ti-map-2" /> エリアマップ</button>
             </nav>
             <button
               onClick={() => setShowSchedule(true)}
@@ -183,7 +239,7 @@ export default function App() {
               <i className="ti ti-chart-gantt" /> 全体スケジュール
             </button>
             <button
-              onClick={() => { setEditTask(null); setParentTask(null); setShowModal(true); }}
+              onClick={() => handleNewTask()}
               style={{ padding: '9px 18px', background: 'var(--accent)', color: '#fff', border: 'none', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontWeight: 600, fontSize: 13, display: 'flex', alignItems: 'center', gap: 6, transition: 'background 0.15s' }}
               onMouseEnter={(e) => (e.currentTarget.style.background = '#3A2F7E')}
               onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--accent)')}
@@ -320,7 +376,7 @@ export default function App() {
       </div>
 
       {/* Modals */}
-      {showModal && <TaskModal task={editTask || (parentTask ? { parentId: parentTask.id, project: parentTask.project || '', priority: 'none', title: '', startAt: '', endAt: '', dueDate: '', allDay: false, memo: '', notes: [], checkedNoteIds: [] } : null)} projects={projects} onSave={handleSave} onClose={() => { setShowModal(false); setEditTask(null); setParentTask(null); }} />}
+      {taskModal}
       {showBulkMemo && <BulkMemoModal count={selectedIds.length} onSave={handleBulkMemo} onClose={() => setShowBulkMemo(false)} />}
       {calDay && <DayTasksModal tasks={calDay.tasks} dateStr={calDay.dateStr} projectColors={projectColors} onClose={() => setCalDay(null)} />}
       {showSchedule && (
@@ -338,7 +394,7 @@ export default function App() {
   );
 }
 
-function TaskTree({ tasks, allTasks, selectedIds, ...props }) {
+function TaskTree({ tasks, allTasks, selectedIds, showParentPath = false, ...props }) {
   const visibleIds = new Set(tasks.map((task) => task.id));
   const allIds = new Set(allTasks.map((task) => task.id));
   const roots = tasks.filter((task) => !task.parentId || !visibleIds.has(task.parentId) || !allIds.has(task.parentId));
@@ -359,6 +415,11 @@ function TaskTree({ tasks, allTasks, selectedIds, ...props }) {
 
   const renderTask = (task, depth = getDepth(task)) => (
     <React.Fragment key={task.id}>
+      {showParentPath && task.parentId && !visibleIds.has(task.parentId) && (
+        <p className="area-parent-context">
+          上位タスク：{allTasks.find((item) => item.id === task.parentId)?.title || '未設定'}
+        </p>
+      )}
       <TaskCard task={task} depth={depth} {...props} isSelected={selectedIds.includes(task.id)} />
       {depth < 2 && tasks
         .filter((child) => child.parentId === task.id)

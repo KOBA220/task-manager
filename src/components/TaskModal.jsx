@@ -1,5 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useId } from 'react';
 import { generateId, PRIORITIES, PRIORITY_ORDER } from '../utils/helpers';
+import { getTaskPrefectureCodes } from '../utils/prefectures';
+import PrefecturePicker from './PrefecturePicker';
 
 const inputStyle = {
   width: '100%', padding: '8px 11px', border: '1px solid var(--border)',
@@ -8,23 +10,25 @@ const inputStyle = {
 };
 const labelStyle = { fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 5, display: 'block' };
 
-const draftKey = (task) => `task-manager-task-draft-${task?.id || `new-${task?.parentId || 'root'}`}`;
+const draftKey = (task, draftScope) => `task-manager-task-draft-${task?.id || `new-${task?.parentId || draftScope || 'root'}`}`;
 
-const loadDraft = (task, initial) => {
+const loadDraft = (task, initial, draftScope) => {
   try {
-    const raw = localStorage.getItem(draftKey(task));
+    const raw = localStorage.getItem(draftKey(task, draftScope));
     return raw ? { ...initial, ...JSON.parse(raw) } : initial;
   } catch {
     return initial;
   }
 };
 
-export default function TaskModal({ task, projects = [], onSave, onClose }) {
+export default function TaskModal({ task, projects = [], draftScope, onSave, onClose }) {
+  const formId = useId();
   const [form, setForm] = useState(() => {
     const initial = task || {
       title: '', project: '', priority: 'none', startAt: '', endAt: '', dueDate: '', allDay: false, memo: '', notes: [], checkedNoteIds: [], parentId: null,
     };
-    return loadDraft(task, initial);
+    const restored = loadDraft(task, initial, draftScope);
+    return { ...restored, prefectureCodes: getTaskPrefectureCodes(restored) };
   });
   const [newNote, setNewNote] = useState('');
   const [dateError, setDateError] = useState('');
@@ -33,8 +37,8 @@ export default function TaskModal({ task, projects = [], onSave, onClose }) {
   useEffect(() => { setTimeout(() => titleRef.current?.focus(), 50); }, []);
 
   useEffect(() => {
-    try { localStorage.setItem(draftKey(task), JSON.stringify(form)); } catch {}
-  }, [form, task]);
+    try { localStorage.setItem(draftKey(task, draftScope), JSON.stringify(form)); } catch {}
+  }, [form, task, draftScope]);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -62,6 +66,7 @@ export default function TaskModal({ task, projects = [], onSave, onClose }) {
     const dueDate = endAt ? endAt.slice(0, 10) : (form.dueDate || '');
     const savedTask = {
       ...form,
+      prefectureCodes: getTaskPrefectureCodes(form),
       startAt,
       endAt,
       project: form.project.trim() || '未分類',
@@ -69,7 +74,7 @@ export default function TaskModal({ task, projects = [], onSave, onClose }) {
       id: form.id || generateId(),
       completed: form.completed || false,
     };
-    try { localStorage.removeItem(draftKey(task)); } catch {}
+    try { localStorage.removeItem(draftKey(task, draftScope)); } catch {}
     onSave(savedTask);
   };
 
@@ -85,7 +90,7 @@ export default function TaskModal({ task, projects = [], onSave, onClose }) {
         zIndex: 1000, padding: 16,
       }}
     >
-      <div style={{
+      <div role="dialog" aria-modal="true" aria-labelledby={`${formId}-heading`} style={{
         background: 'var(--surface)', borderRadius: 'var(--radius-lg)',
         border: '1px solid var(--border)', boxShadow: 'var(--shadow-lg)',
         padding: '24px', width: '100%', maxWidth: 500,
@@ -96,8 +101,8 @@ export default function TaskModal({ task, projects = [], onSave, onClose }) {
 
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-          <h2 style={{ fontSize: 16, fontWeight: 700 }}>{task?.id ? 'タスクを編集' : '新しいタスク'}</h2>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 20, lineHeight: 1, padding: '2px 6px', borderRadius: 'var(--radius-sm)' }}>
+          <h2 id={`${formId}-heading`} style={{ fontSize: 16, fontWeight: 700 }}>{task?.id ? 'タスクを編集' : '新しいタスク'}</h2>
+          <button type="button" aria-label="タスク画面を閉じる" onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 20, lineHeight: 1, padding: '2px 6px', borderRadius: 'var(--radius-sm)' }}>
             <i className="ti ti-x" />
           </button>
         </div>
@@ -105,8 +110,9 @@ export default function TaskModal({ task, projects = [], onSave, onClose }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {/* Title */}
           <div>
-            <label style={labelStyle}>タスク名</label>
+            <label htmlFor={`${formId}-title`} style={labelStyle}>タスク名</label>
             <input
+              id={`${formId}-title`}
               ref={titleRef}
               value={form.title}
               onChange={(e) => set('title', e.target.value)}
@@ -119,24 +125,28 @@ export default function TaskModal({ task, projects = [], onSave, onClose }) {
           </div>
 
           <div>
-            <label style={labelStyle}>案件名</label>
+            <label htmlFor={`${formId}-project`} style={labelStyle}>案件名</label>
             <input
-              list="project-options"
+              id={`${formId}-project`}
+              list={`${formId}-project-options`}
               value={form.project || ''}
               onChange={(e) => set('project', e.target.value)}
               placeholder="例：Webサイトリニューアル"
               style={inputStyle}
             />
-            <datalist id="project-options">
+            <datalist id={`${formId}-project-options`}>
               {projects.map((project) => <option key={project} value={project} />)}
             </datalist>
           </div>
 
+          <PrefecturePicker value={form.prefectureCodes} onChange={(codes) => set('prefectureCodes', codes)} />
+
           {/* Priority */}
           <div>
             <div>
-              <label style={labelStyle}>優先度</label>
+              <label htmlFor={`${formId}-priority`} style={labelStyle}>優先度</label>
               <select
+                id={`${formId}-priority`}
                 value={form.priority}
                 onChange={(e) => set('priority', e.target.value)}
                 style={{ ...inputStyle, cursor: 'pointer' }}
@@ -154,6 +164,7 @@ export default function TaskModal({ task, projects = [], onSave, onClose }) {
               <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--text2)', fontSize: 12, fontWeight: 600 }}><i className="ti ti-calendar-time" /> 実施期間</span>
               <button
                 type="button"
+                aria-pressed={Boolean(form.allDay)}
                 onClick={() => setForm((previous) => ({
                   ...previous,
                   allDay: !previous.allDay,
@@ -167,8 +178,9 @@ export default function TaskModal({ task, projects = [], onSave, onClose }) {
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <div>
-              <label style={labelStyle}>{form.allDay ? '開始日' : '開始日時'}</label>
+              <label htmlFor={`${formId}-start`} style={labelStyle}>{form.allDay ? '開始日' : '開始日時'}</label>
               <input
+                id={`${formId}-start`}
                 type={form.allDay ? 'date' : 'datetime-local'}
                 value={form.allDay ? (form.startAt || '').slice(0, 10) : (form.startAt || '')}
                 onChange={(e) => { set('startAt', form.allDay && e.target.value ? `${e.target.value}T00:00` : e.target.value); setDateError(''); }}
@@ -176,8 +188,9 @@ export default function TaskModal({ task, projects = [], onSave, onClose }) {
               />
             </div>
             <div>
-              <label style={labelStyle}>{form.allDay ? '終了日' : '終了日時'}</label>
+              <label htmlFor={`${formId}-end`} style={labelStyle}>{form.allDay ? '終了日' : '終了日時'}</label>
               <input
+                id={`${formId}-end`}
                 type={form.allDay ? 'date' : 'datetime-local'}
                 min={form.startAt ? (form.allDay ? form.startAt.slice(0, 10) : form.startAt) : undefined}
                 value={form.allDay ? (form.endAt || '').slice(0, 10) : (form.endAt || '')}
@@ -191,8 +204,9 @@ export default function TaskModal({ task, projects = [], onSave, onClose }) {
 
           {/* Memo */}
           <div>
-            <label style={labelStyle}>メモ</label>
+            <label htmlFor={`${formId}-memo`} style={labelStyle}>メモ</label>
             <textarea
+              id={`${formId}-memo`}
               value={form.memo || ''}
               onChange={(e) => set('memo', e.target.value)}
               rows={3}
@@ -205,9 +219,10 @@ export default function TaskModal({ task, projects = [], onSave, onClose }) {
 
           {/* Checklist */}
           <div>
-            <label style={labelStyle}>チェックリスト</label>
+            <label htmlFor={`${formId}-new-note`} style={labelStyle}>チェックリスト</label>
             <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
               <input
+                id={`${formId}-new-note`}
                 value={newNote}
                 onChange={(e) => setNewNote(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && addNote()}
@@ -217,6 +232,7 @@ export default function TaskModal({ task, projects = [], onSave, onClose }) {
                 onBlur={(e) => (e.target.style.borderColor = 'var(--border)')}
               />
               <button
+                aria-label="チェックリストに項目を追加"
                 onClick={addNote}
                 style={{ padding: '8px 14px', background: 'var(--accent)', color: '#fff', border: 'none', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontWeight: 600, fontSize: 18, flexShrink: 0 }}
               >
@@ -241,6 +257,7 @@ export default function TaskModal({ task, projects = [], onSave, onClose }) {
                     >
                       <input
                         type="checkbox"
+                        aria-label={note.text}
                         checked={checked}
                         onChange={() => toggleCheck(note.id)}
                         style={{ width: 15, minWidth: 15, accentColor: 'var(--accent)', cursor: 'pointer' }}
@@ -249,6 +266,7 @@ export default function TaskModal({ task, projects = [], onSave, onClose }) {
                         {note.text}
                       </span>
                       <button
+                        aria-label={`${note.text}を削除`}
                         onClick={() => removeNote(note.id)}
                         style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 14, padding: '2px 4px', lineHeight: 1 }}
                       >

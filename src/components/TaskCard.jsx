@@ -1,5 +1,7 @@
 import React from 'react';
 import { formatDate, formatDateTime, getTaskEnd, getTaskStatus, projectColor, STATUS_META, PRIORITIES, PRIORITY_COLORS } from '../utils/helpers';
+import { getPrefectureNames, getTaskPrefectureCodes } from '../utils/prefectures';
+import './TaskCard.css';
 
 const styles = {
   card: {
@@ -27,12 +29,14 @@ export default function TaskCard({ task, depth = 0, projectColors, onAddChild, o
   const projectAccent = projectColor(project, projectColors);
   const endAt = getTaskEnd(task);
   const notesDone = (task.notes || []).filter((n) => (task.checkedNoteIds || []).includes(n.id)).length;
+  const prefectureNames = getPrefectureNames(getTaskPrefectureCodes(task));
 
   return (
     <div
+      className="task-card"
       style={{
         ...styles.card,
-        marginLeft: depth * 24,
+        '--task-depth': depth,
         borderLeft: overdue ? '3px solid var(--danger)' : soon ? '3px solid var(--warn)' : undefined,
         opacity: task.completed ? 0.6 : 1,
         cursor: 'pointer',
@@ -47,6 +51,7 @@ export default function TaskCard({ task, depth = 0, projectColors, onAddChild, o
       {/* Checkbox */}
       {selectable && <input
         type="checkbox"
+        aria-label={`${task.title}を選択`}
         checked={isSelected}
         onChange={() => onSelect(task.id)}
         style={{ marginTop: 2, width: 15, minWidth: 15, accentColor: 'var(--accent)', cursor: 'pointer' }}
@@ -54,8 +59,8 @@ export default function TaskCard({ task, depth = 0, projectColors, onAddChild, o
       />}
 
       {/* Body */}
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <div className="task-card__body">
+        <div className="task-card__heading" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 99, color: projectAccent, background: `${projectAccent}14`, border: `1px solid ${projectAccent}40` }}>
             {project}
           </span>
@@ -99,6 +104,16 @@ export default function TaskCard({ task, depth = 0, projectColors, onAddChild, o
           )}
         </div>
 
+        <div className="task-card__areas" aria-label={`対象エリア: ${prefectureNames.join('、') || '未設定'}`} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, marginTop: 7, fontSize: 10, color: 'var(--text2)' }}>
+          <i className="ti ti-map-pin" aria-hidden="true" />
+          {prefectureNames.length ? (
+            <>
+              {prefectureNames.slice(0, 2).map((name) => <span key={name} style={{ padding: '2px 6px', borderRadius: 5, background: 'var(--accent-light)', color: 'var(--accent)' }}>{name}</span>)}
+              {prefectureNames.length > 2 && <span title={prefectureNames.join('、')}>ほか{prefectureNames.length - 2}県</span>}
+            </>
+          ) : <span style={{ color: 'var(--text3)' }}>エリア未設定</span>}
+        </div>
+
         {task.memo && (
           <p style={{ fontSize: 12, color: 'var(--text2)', marginTop: 5, whiteSpace: 'pre-wrap', wordBreak: 'break-word', lineHeight: 1.6 }}>
             {task.memo.length > 100 ? task.memo.slice(0, 100) + '…' : task.memo}
@@ -114,7 +129,7 @@ export default function TaskCard({ task, depth = 0, projectColors, onAddChild, o
       </div>
 
       {/* Actions */}
-      <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+      <div className="task-card__actions">
         {depth < 2 && <ActionBtn title={depth === 0 ? '子タスクを追加' : '孫タスクを追加'} icon="ti-plus" onClick={() => onAddChild(task)} />}
         <ActionBtn title="編集" icon="ti-edit" onClick={() => onEdit(task)} />
         <ActionBtn
@@ -132,7 +147,9 @@ export default function TaskCard({ task, depth = 0, projectColors, onAddChild, o
 function ActionBtn({ title, icon, onClick, color }) {
   return (
     <button
+      type="button"
       title={title}
+      aria-label={title}
       onClick={(e) => { e.stopPropagation(); onClick(); }}
       style={{
         padding: '5px 7px', borderRadius: 'var(--radius-sm)',
