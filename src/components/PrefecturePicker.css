@@ -1,0 +1,26 @@
+.prefecture-picker {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.prefecture-picker > legend { padding: 0 5px; color: var(--text2); font-size: 12px; font-weight: 700; }
+.prefecture-picker-hint { color: var(--text2); font-size: 11px; line-height: 1.7; }
+.prefecture-picker-empty { color: var(--text3); font-size: 12px; }
+.prefecture-picker-selected { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 0; max-height: 120px; overflow-y: auto; }
+.prefecture-picker-chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 8px; border: 1px solid var(--accent-mid); border-radius: 6px; background: var(--accent-light); color: var(--accent); font-size: 11px; cursor: pointer; }
+.prefecture-picker-chip span { font-size: 16px; line-height: 1; }
+.prefecture-picker-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.prefecture-picker-toggle { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--border2); border-radius: 6px; background: var(--surface); color: var(--accent); font-size: 12px; font-weight: 600; cursor: pointer; }
+.prefecture-picker-clear { margin-left: auto; min-height: 36px; padding: 5px; border: 0; background: none; color: var(--text2); font-size: 11px; text-decoration: underline; cursor: pointer; }
+.prefecture-picker-search { width: 100%; margin: 12px 0 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text1); font-size: 13px; }
+.prefecture-picker-options { max-height: 240px; overflow-y: auto; overscroll-behavior: contain; padding: 2px 4px 2px 2px; }
+.prefecture-picker-region { min-width: 0; margin: 0 0 10px; padding: 0; border: 0; }
+.prefecture-picker-region > legend { margin-bottom: 5px; color: var(--text2); font-size: 11px; font-weight: 700; }
+.prefecture-picker-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.prefecture-picker-option { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px; border: 1px solid var(--border); border-radius: 6px; color: var(--text2); font-size: 12px; cursor: pointer; }
+.prefecture-picker-option.is-selected { color: var(--accent); background: var(--accent-light); border-color: var(--accent-mid); }
+.prefecture-picker-option input { width: 15px; height: 15px; flex-shrink: 0; accent-color: var(--accent); }
+.prefecture-picker button:focus-visible, .prefecture-picker-search:focus-visible, .prefecture-picker-option:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 420px) { .prefecture-picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

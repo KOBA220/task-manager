@@ -39,7 +39,7 @@ const formatDateLabel = (dateKey) => {
   return date.toLocaleDateString('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' });
 };
 
-export default function MeetingWorkspace({ meetings, projects, projectColors, onBackToTasks, onShowSchedule, onAdd, onEdit, onDelete, onConvertAction }) {
+export default function MeetingWorkspace({ meetings, projects, projectColors, onBackToTasks, onShowAreas, onShowSchedule, onAdd, onEdit, onDelete, onConvertAction }) {
   const [view, setView] = useState('upcoming');
   const [filterProject, setFilterProject] = useState('all');
   const [search, setSearch] = useState('');
@@ -135,6 +135,7 @@ export default function MeetingWorkspace({ meetings, projects, projectColors, on
           <nav style={{ marginLeft: 20, display: 'flex', padding: 3, border: '1px solid var(--border)', borderRadius: 8, background: 'var(--surface2)' }}>
             <button onClick={onBackToTasks} style={navButtonStyle(false)}><i className="ti ti-list-check" /> タスク</button>
             <button style={navButtonStyle(true)}><i className="ti ti-users" /> 会議</button>
+            <button onClick={onShowAreas} style={navButtonStyle(false)}><i className="ti ti-map-2" /> エリアマップ</button>
           </nav>
 
           <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
